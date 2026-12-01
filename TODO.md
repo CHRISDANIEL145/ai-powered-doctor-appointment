@@ -1,0 +1,7 @@
+- [x] Create README.md with project title
+- [x] Initialize git repository
+- [x] Add all project files to staging
+- [x] Commit with message "first commit"
+- [x] Rename branch to main
+- [x] Add remote origin
+- [x] Push to GitHub

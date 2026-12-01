@@ -1,0 +1,15 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Universal selector for scrollbar hiding if needed or font settings */
+* {
+    font-family: Outfit;
+}
+
+body {
+    background-color: #F8F9FD;
+    /* Soft premium background */
+    color: #1F2937;
+    /* Dark gray text for readability */
+}
