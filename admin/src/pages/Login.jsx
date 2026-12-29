@@ -1,47 +1,54 @@
-import axios from 'axios'
-import React, { useContext, useState } from 'react'
-import { DoctorContext } from '../context/DoctorContext'
-import { AdminContext } from '../context/AdminContext'
-import { toast } from 'react-toastify'
+import axios from 'axios';
+import React, { useContext, useState } from 'react';
+import { DoctorContext } from '../context/DoctorContext';
+import { AdminContext } from '../context/AdminContext';
+import { toast } from 'react-toastify';
 
 const Login = () => {
 
-  const [state, setState] = useState('Admin')
+  const [state, setState] = useState('Admin');
 
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaRequired, setMfaRequired] = useState(false);
 
-  const backendUrl = import.meta.env.VITE_BACKEND_URL
+  const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
-  const { setDToken } = useContext(DoctorContext)
-  const { setAToken } = useContext(AdminContext)
+  const { setDToken } = useContext(DoctorContext);
+  const { setAToken } = useContext(AdminContext);
 
   const onSubmitHandler = async (event) => {
     event.preventDefault();
 
-    if (state === 'Admin') {
-
-      const { data } = await axios.post(backendUrl + '/api/admin/login', { email, password })
-      if (data.success) {
-        setAToken(data.token)
-        localStorage.setItem('aToken', data.token)
+    try {
+      if (state === 'Admin') {
+        const payload = { email, password, ...(mfaCode ? { mfaCode } : {}) };
+        const { data } = await axios.post(backendUrl + '/api/admin/login', payload);
+        if (data.success) {
+          setAToken(data.token);
+          localStorage.setItem('aToken', data.token);
+          if (data.refreshToken) localStorage.setItem('aRefreshToken', data.refreshToken);
+        } else {
+          toast.error(data.message);
+        }
       } else {
-        toast.error(data.message)
+        const { data } = await axios.post(backendUrl + '/api/doctor/login', { email, password });
+        if (data.success) {
+          setDToken(data.token);
+          localStorage.setItem('dToken', data.token);
+          if (data.refreshToken) localStorage.setItem('dRefreshToken', data.refreshToken);
+        } else {
+          toast.error(data.message);
+        }
       }
-
-    } else {
-
-      const { data } = await axios.post(backendUrl + '/api/doctor/login', { email, password })
-      if (data.success) {
-        setDToken(data.token)
-        localStorage.setItem('dToken', data.token)
-      } else {
-        toast.error(data.message)
+    } catch (error) {
+      if (error.response?.data?.mfaRequired) {
+        setMfaRequired(true);
       }
-
+      toast.error(error.response?.data?.message || 'Login failed. Please check your credentials.');
     }
-
-  }
+  };
 
   return (
     <form onSubmit={onSubmitHandler} className='min-h-[80vh] flex items-center'>
@@ -55,15 +62,28 @@ const Login = () => {
           <p>Password</p>
           <input onChange={(e) => setPassword(e.target.value)} value={password} className='border border-[#DADADA] rounded w-full p-2 mt-1' type="password" required />
         </div>
+        {state === 'Admin' && mfaRequired && (
+          <div className='w-full'>
+            <p>MFA Authenticator Code</p>
+            <input
+              onChange={(e) => setMfaCode(e.target.value)}
+              value={mfaCode}
+              className='border border-[#DADADA] rounded w-full p-2 mt-1'
+              type="text"
+              placeholder='6-digit TOTP code'
+              required
+            />
+          </div>
+        )}
         <button className='bg-primary text-white w-full py-2 rounded-md text-base'>Login</button>
         {
           state === 'Admin'
-            ? <p>Doctor Login? <span onClick={() => setState('Doctor')} className='text-primary underline cursor-pointer'>Click here</span></p>
+            ? <p>Doctor Login? <span onClick={() => { setState('Doctor'); setMfaRequired(false); setMfaCode(''); }} className='text-primary underline cursor-pointer'>Click here</span></p>
             : <p>Admin Login? <span onClick={() => setState('Admin')} className='text-primary underline cursor-pointer'>Click here</span></p>
         }
       </div>
     </form>
-  )
-}
+  );
+};
 
-export default Login
+export default Login;

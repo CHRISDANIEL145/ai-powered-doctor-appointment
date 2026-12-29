@@ -1,0 +1,13 @@
+{
+  "name": "mongodb-to-postgresql-migrator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Isolated resumable Stage 7.5 migration and reconciliation utility (MongoDB -> PostgreSQL 19)",
+  "dependencies": {
+    "dotenv": "^17.2.1",
+    "knex": "^3.3.0",
+    "mongodb": "^6.17.0",
+    "pg": "^8.23.1"
+  }
+}

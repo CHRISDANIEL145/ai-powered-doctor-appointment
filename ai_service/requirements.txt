@@ -1,37 +1,38 @@
 # FastAPI & Web Framework
-fastapi==0.109.0
-uvicorn[standard]==0.27.0
-python-multipart==0.0.6
-httpx==0.26.0
+fastapi>=0.109.0
+uvicorn[standard]>=0.27.0
+python-multipart>=0.0.6
+httpx>=0.26.0
 
-# Vector Database - using faiss instead (no C++ build needed)
-faiss-cpu
+# Local Inference & CPU Embeddings / Vector Search (No Ollama / No vLLM / No Paid APIs)
+faiss-cpu>=1.8.0
+sentence-transformers>=2.6.0
+transformers>=4.48.0
+accelerate>=0.34.0
+huggingface-hub>=0.24.0
+numpy>=1.26.0
 
-# Graph Database
-neo4j==5.16.0
+# Optional Graph Store & Clinical Ontology
+networkx>=3.2
+neo4j>=5.16.0
 
-# Embeddings & LLM
-sentence-transformers
-langchain
-langchain-community
-
-# OCR & Document Processing
-pytesseract==0.3.10
-PyMuPDF==1.23.8
-Pillow==10.2.0
-pdf2image==1.16.3
+# OCR & Document Intelligence (PyMuPDF + RapidOCR ONNX)
+PyMuPDF>=1.23.8
+Pillow>=10.2.0
+rapidocr-onnxruntime>=1.3.0
+onnxruntime>=1.18.0
+opencv-python>=4.9.0
+pyclipper>=1.3.0
 
 # Web Search
-duckduckgo-search==4.1.1
+duckduckgo-search>=4.1.1
 
-# Data Validation
-pydantic==2.5.3
-pydantic-settings==2.1.0
-
-# Environment Variables
-python-dotenv==1.0.0
+# Data Validation & System Telemetry
+pydantic>=2.5.3
+pydantic-settings>=2.1.0
+python-dotenv>=1.0.0
+psutil>=5.9.8
 
 # Testing
-pytest==7.4.4
-pytest-asyncio==0.23.3
-
+pytest>=7.4.4
+pytest-asyncio>=0.23.3

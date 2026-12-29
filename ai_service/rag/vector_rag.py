@@ -1,194 +1,152 @@
 """
-FAISS Vector RAG implementation for medical knowledge retrieval.
+Backward-compatible VectorRAG facade powered by persistent CPU FAISS + curated KB + HybridReranker.
+Replaces the Phase 1 brute-force JSON linear scan while keeping existing service call sites intact.
 """
-from sentence_transformers import SentenceTransformer
-from typing import List, Dict, Any, Optional
-import numpy as np
-import json
-import os
-from config import get_settings
 
-settings = get_settings()
+from __future__ import annotations
+
+import logging
+import os
+from typing import Any, Dict, List, Optional
+
+from config import get_settings
+from .embeddings import get_embedding_engine
+from .ingestion import ingest_directory_into_store
+from .reranker import HybridReranker
+from .retrieval import MedicalRetriever
+from .vector_store import FaissVectorStore
+
+logger = logging.getLogger(__name__)
 
 
 class VectorRAG:
-    """Vector-based RAG using FAISS for medical knowledge retrieval."""
-    
-    def __init__(self, persist_dir: str = None):
-        self.persist_dir = persist_dir or settings.chroma_persist_dir
-        
-        # Ensure directory exists
-        os.makedirs(self.persist_dir, exist_ok=True)
-        
-        # Initialize embedding model (runs locally)
-        self.embedding_model = SentenceTransformer('all-MiniLM-L6-v2')
-        
-        # In-memory storage (for simplicity - production should use FAISS index)
-        self.symptoms_data = []
-        self.diseases_data = []
-        self.medical_info_data = []
-        
-        # Load existing data if available
-        self._load_data()
-    
-    def _get_embeddings(self, texts: List[str]) -> np.ndarray:
-        """Generate embeddings for texts."""
-        return self.embedding_model.encode(texts)
-    
-    def _cosine_similarity(self, a: np.ndarray, b: np.ndarray) -> float:
-        """Calculate cosine similarity between two vectors."""
-        return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
-    
-    def _save_data(self):
-        """Save data to disk."""
-        data = {
-            "symptoms": self.symptoms_data,
-            "diseases": self.diseases_data,
-            "medical_info": self.medical_info_data
-        }
-        with open(os.path.join(self.persist_dir, "knowledge_base.json"), "w") as f:
-            json.dump(data, f)
-    
-    def _load_data(self):
-        """Load data from disk."""
-        path = os.path.join(self.persist_dir, "knowledge_base.json")
-        if os.path.exists(path):
-            with open(path, "r") as f:
-                data = json.load(f)
-                self.symptoms_data = data.get("symptoms", [])
-                self.diseases_data = data.get("diseases", [])
-                self.medical_info_data = data.get("medical_info", [])
-    
-    async def add_symptoms(self, symptoms_data: List[Dict[str, Any]]) -> None:
-        """Add symptom data to the symptoms collection."""
-        for item in symptoms_data:
-            doc = item.get("description", "")
-            embedding = self._get_embeddings([doc])[0].tolist()
-            self.symptoms_data.append({
-                "id": item.get("id", f"symptom_{len(self.symptoms_data)}"),
-                "content": doc,
-                "embedding": embedding,
-                "metadata": {
-                    "symptom_name": item.get("name", ""),
-                    "related_conditions": item.get("conditions", []),
-                    "specialty": item.get("specialty", ""),
+    """FAISS-backed medical knowledge retriever replacing legacy JSON linear scan."""
+
+    def __init__(self, persist_dir: Optional[str] = None, kb_dir: Optional[str] = None) -> None:
+        cfg = get_settings()
+        self.persist_dir = persist_dir or cfg.vector_index_dir
+        self.kb_dir = kb_dir or cfg.medical_kb_path
+        self.embedder = get_embedding_engine()
+        self.store = FaissVectorStore(persist_dir=self.persist_dir, embedding_engine=self.embedder)
+        self.reranker = HybridReranker()
+        self.retriever = MedicalRetriever(vector_store=self.store, reranker=self.reranker)
+        self.store.set_rebuild_callback(self.rebuild_index)
+        self._initialized = False
+
+    def initialize(self) -> None:
+        if self._initialized and self.store.stats()["total_vectors"] > 0:
+            return
+        if os.path.isdir(self.kb_dir):
+            added = ingest_directory_into_store(self.store, self.kb_dir, force_rebuild=False)
+            if added > 0:
+                logger.info("Ingested %d curated medical chunks into FAISS index", added)
+        self._initialized = True
+
+    def rebuild_index(self) -> None:
+        if os.path.isdir(self.kb_dir):
+            added = ingest_directory_into_store(self.store, self.kb_dir, force_rebuild=True)
+            logger.info("Rebuilt FAISS index from medical corpus (%d chunks)", added)
+
+    def add_symptoms(self, symptoms_data: List[Dict[str, Any]]) -> int:
+        docs = []
+        for s in symptoms_data:
+            name = s.get("name", "Symptom")
+            docs.append(
+                {
+                    "id": s.get("id") or f"sym_{name.lower().replace(' ', '_')}",
+                    "title": name,
+                    "doc_type": "symptom",
+                    "specialty": s.get("specialty", "General physician"),
+                    "source": s.get("source", "Prescripto Clinical Triage KB"),
+                    "text": f"Symptom: {name}. {s.get('description', '')} Recommended specialty: {s.get('specialty', 'General physician')}. Urgency: {s.get('urgency', 'low')}.",
+                    "metadata": {
+                        "name": name,
+                        "specialty": s.get("specialty", "General physician"),
+                        "urgency": s.get("urgency", "low"),
+                        "type": "symptom",
+                    },
                 }
-            })
-        self._save_data()
-    
-    async def add_diseases(self, diseases_data: List[Dict[str, Any]]) -> None:
-        """Add disease data to the diseases collection."""
-        for item in diseases_data:
-            doc = item.get("description", "")
-            embedding = self._get_embeddings([doc])[0].tolist()
-            self.diseases_data.append({
-                "id": item.get("id", f"disease_{len(self.diseases_data)}"),
-                "content": doc,
-                "embedding": embedding,
-                "metadata": {
-                    "disease_name": item.get("name", ""),
-                    "symptoms": item.get("symptoms", []),
-                    "specialty": item.get("specialty", ""),
-                    "urgency": item.get("urgency", "medium")
+            )
+        return self.store.add_documents(docs, persist=True)
+
+    def add_diseases(self, diseases_data: List[Dict[str, Any]]) -> int:
+        docs = []
+        for d in diseases_data:
+            name = d.get("name", "Condition")
+            syms = ", ".join(d.get("symptoms", []))
+            docs.append(
+                {
+                    "id": d.get("id") or f"dis_{name.lower().replace(' ', '_')}",
+                    "title": name,
+                    "doc_type": "disease",
+                    "specialty": d.get("specialty", "General physician"),
+                    "source": d.get("source", "Prescripto Clinical Triage KB"),
+                    "text": f"Condition: {name}. {d.get('description', '')} Common symptoms: {syms}. Specialty: {d.get('specialty', 'General physician')}. Urgency: {d.get('urgency', 'low')}.",
+                    "metadata": {
+                        "name": name,
+                        "specialty": d.get("specialty", "General physician"),
+                        "urgency": d.get("urgency", "low"),
+                        "type": "disease",
+                    },
                 }
-            })
-        self._save_data()
-    
-    async def add_medical_info(self, info_data: List[Dict[str, Any]]) -> None:
-        """Add general medical information."""
-        for item in info_data:
-            doc = item.get("content", "")
-            embedding = self._get_embeddings([doc])[0].tolist()
-            self.medical_info_data.append({
-                "id": item.get("id", f"info_{len(self.medical_info_data)}"),
-                "content": doc,
-                "embedding": embedding,
-                "metadata": {
-                    "topic": item.get("topic", ""),
-                    "category": item.get("category", ""),
-                    "source": item.get("source", "")
+            )
+        return self.store.add_documents(docs, persist=True)
+
+    def add_medical_info(self, info_data: List[Dict[str, Any]]) -> int:
+        docs = []
+        for idx, item in enumerate(info_data):
+            title = item.get("title", "Medical Guidance")
+            docs.append(
+                {
+                    "id": item.get("id") or f"info_{title.lower().replace(' ', '_')}_{idx}",
+                    "title": title,
+                    "doc_type": item.get("doc_type", "medical_info"),
+                    "specialty": item.get("specialty", "General physician"),
+                    "source": item.get("source", "Prescripto Clinical Triage KB"),
+                    "source_url": item.get("source_url", ""),
+                    "text": f"{title}: {item.get('content', '')}",
+                    "metadata": {
+                        "title": title,
+                        "category": item.get("category", "general"),
+                        "type": "medical_info",
+                    },
                 }
-            })
-        self._save_data()
-    
-    def _search_collection(
-        self,
-        collection: List[Dict],
-        query_embedding: np.ndarray,
-        n_results: int
-    ) -> List[Dict[str, Any]]:
-        """Search a collection using cosine similarity."""
-        if not collection:
-            return []
-        
-        results = []
-        for item in collection:
-            item_embedding = np.array(item["embedding"])
-            similarity = self._cosine_similarity(query_embedding, item_embedding)
-            results.append({
-                "content": item["content"],
-                "metadata": item["metadata"],
-                "similarity": float(similarity)
-            })
-        
-        # Sort by similarity and return top n
-        results.sort(key=lambda x: x["similarity"], reverse=True)
-        return results[:n_results]
-    
-    async def search_symptoms(
-        self,
-        query: str,
-        n_results: int = 5
-    ) -> List[Dict[str, Any]]:
-        """Search for symptoms matching the query."""
-        query_embedding = self._get_embeddings([query])[0]
-        return self._search_collection(self.symptoms_data, query_embedding, n_results)
-    
-    async def search_diseases(
-        self,
-        query: str,
-        n_results: int = 5
-    ) -> List[Dict[str, Any]]:
-        """Search for diseases matching the query."""
-        query_embedding = self._get_embeddings([query])[0]
-        return self._search_collection(self.diseases_data, query_embedding, n_results)
-    
-    async def search_medical_info(
-        self,
-        query: str,
-        n_results: int = 5
-    ) -> List[Dict[str, Any]]:
-        """Search for general medical information."""
-        query_embedding = self._get_embeddings([query])[0]
-        return self._search_collection(self.medical_info_data, query_embedding, n_results)
-    
-    async def search_all(
-        self,
-        query: str,
-        n_results: int = 3
-    ) -> Dict[str, List[Dict[str, Any]]]:
-        """Search across all collections."""
+            )
+        return self.store.add_documents(docs, persist=True)
+
+    def search_symptoms(self, query: str, n_results: int = 5) -> List[Dict[str, Any]]:
+        self.initialize()
+        return self.retriever.retrieve(query=query, top_k=n_results, doc_type="symptom", min_score=0.12)
+
+    def search_diseases(self, query: str, n_results: int = 5) -> List[Dict[str, Any]]:
+        self.initialize()
+        return self.retriever.retrieve(query=query, top_k=n_results, doc_type="disease", min_score=0.12)
+
+    def search_all(self, query: str, n_results: int = 5) -> List[Dict[str, Any]]:
+        self.initialize()
+        return self.retriever.retrieve(query=query, top_k=n_results, min_score=0.12)
+
+    def build_grounded_context(self, query: str, n_results: int = 4) -> tuple[str, List[Dict[str, Any]]]:
+        self.initialize()
+        return self.retriever.build_grounded_context(query=query, top_k=n_results)
+
+    def get_collection_stats(self) -> Dict[str, Any]:
+        self.initialize()
+        stats = self.store.stats()
+        counts = stats.get("counts_by_type", {})
         return {
-            "symptoms": await self.search_symptoms(query, n_results),
-            "diseases": await self.search_diseases(query, n_results),
-            "medical_info": await self.search_medical_info(query, n_results)
-        }
-    
-    def get_collection_stats(self) -> Dict[str, int]:
-        """Get document counts for all collections."""
-        return {
-            "symptoms": len(self.symptoms_data),
-            "diseases": len(self.diseases_data),
-            "medical_info": len(self.medical_info_data)
+            **stats,
+            "symptoms": counts.get("symptom", 0),
+            "diseases": counts.get("disease", 0),
+            "medical_info": counts.get("medical_info", 0) + counts.get("clinical_guideline", 0) + counts.get("lab_reference", 0),
+            "total": stats.get("total_vectors", 0),
         }
 
 
-# Singleton instance
 _vector_rag: Optional[VectorRAG] = None
 
 
 def get_vector_rag() -> VectorRAG:
-    """Get or create the VectorRAG singleton."""
     global _vector_rag
     if _vector_rag is None:
         _vector_rag = VectorRAG()

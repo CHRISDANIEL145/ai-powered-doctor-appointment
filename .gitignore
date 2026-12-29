@@ -1,5 +1,23 @@
 node_modules/
 venv/
 .env
+ai_service/.env
 __pycache__/
+*.pyc
+.pytest_cache/
 .DS_Store
+backups/
+private_vault/
+.run_logs/
+load_testing/seed_manifest.json
+load_testing/*.log
+
+# Phase 4 Local AI weights, runtime binaries & generated indexes
+*.gguf
+*.safetensors
+*.onnx
+models_cache/
+ai_service/data/vector_indexes/
+ai_service/data/chroma_db/*.faiss
+ai_service/data/chroma_db/*.pkl
+ai_service/data/chroma_db/*.json

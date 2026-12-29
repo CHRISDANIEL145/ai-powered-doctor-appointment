@@ -1,42 +1,35 @@
-import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
 import 'dotenv/config';
+import { closeDatabase, getDb, initDatabase } from '../database/connection.js';
+import * as doctorRepo from '../database/repositories/doctorRepository.js';
+import * as userRepo from '../database/repositories/userRepository.js';
 
-// Connect to MongoDB
-await mongoose.connect(`${process.env.MONGODB_URI}/prescripto`);
-console.log('Connected to MongoDB');
+if (process.env.NODE_ENV === 'production') {
+    console.error('Refusing to run destructive seed script when NODE_ENV=production.');
+    process.exit(1);
+}
 
-// Doctor Schema
-const doctorSchema = new mongoose.Schema({
-    name: { type: String, required: true },
-    email: { type: String, required: true, unique: true },
-    password: { type: String, required: true },
-    image: { type: String, required: true },
-    speciality: { type: String, required: true },
-    degree: { type: String, required: true },
-    experience: { type: String, required: true },
-    about: { type: String, required: true },
-    available: { type: Boolean, default: true },
-    fees: { type: Number, required: true },
-    slots_booked: { type: Object, default: {} },
-    address: { type: Object, required: true },
-    date: { type: Number, required: true },
-});
+const args = process.argv.slice(2);
+const allowDestroy = args.includes('--confirm-destroy');
 
-// User Schema
-const userSchema = new mongoose.Schema({
-    name: { type: String, required: true },
-    email: { type: String, required: true, unique: true },
-    password: { type: String, required: true },
-    image: { type: String, default: "https://ui-avatars.com/api/?name=User&background=5f6FFF&color=fff" },
-    address: { type: Object, default: { line1: '', line2: '' } },
-    gender: { type: String, default: "Not Selected" },
-    dob: { type: String, default: "Not Selected" },
-    phone: { type: String, default: '0000000000' },
-});
+if (!process.env.DATABASE_URL) {
+    console.error('DATABASE_URL environment variable is not set.');
+    process.exit(1);
+}
 
-const Doctor = mongoose.models.doctor || mongoose.model('doctor', doctorSchema);
-const User = mongoose.models.user || mongoose.model('user', userSchema);
+console.log('Target database: PostgreSQL (DATABASE_URL)');
+
+if (!allowDestroy) {
+    console.error(
+        'Refusing to wipe existing doctors/users without explicit confirmation.\n' +
+        'Re-run with --confirm-destroy in non-production environments only.'
+    );
+    process.exit(1);
+}
+
+await initDatabase();
+const db = getDb();
+console.log('Connected to PostgreSQL');
 
 // Comprehensive doctors data - 24 doctors across all specialties
 const doctors = [
@@ -426,17 +419,41 @@ const testUser = {
 };
 
 // Clear and seed
-console.log('Clearing existing data...');
-await Doctor.deleteMany({});
-await User.deleteMany({});
+console.log('Clearing existing non-audit domain data...');
+await db('doctor_blocked_slots').del();
+await db('payments').del();
+await db('consultation_notes').del();
+await db('appointments').del();
+await db('doctor_verifications').del();
+await db('doctor_profiles').del();
+await db('health_profiles').del();
+await db('consent_records').del();
+await db('conversations').del();
+await db('medical_documents').del();
+await db('users').del();
 
 console.log('Inserting doctors...');
-await Doctor.insertMany(doctors);
-console.log(`✅ Inserted ${doctors.length} doctors`);
+for (const doc of doctors) {
+    await doctorRepo.createDoctor({
+        ...doc,
+        passwordHash: doc.password,
+        verificationStatus: 'verified'
+    });
+}
+console.log(`Inserted ${doctors.length} doctors`);
 
 console.log('Inserting test user...');
-await User.create(testUser);
-console.log('✅ Created test user (testuser@gmail.com / test1234)');
+await userRepo.createUser({
+    name: testUser.name,
+    email: testUser.email,
+    passwordHash: testUser.password,
+    image: testUser.image,
+    address: testUser.address,
+    gender: testUser.gender,
+    dob: testUser.dob,
+    phone: testUser.phone
+});
+console.log('Created test user (testuser@gmail.com)');
 
 // Stats
 const stats = {
@@ -448,13 +465,13 @@ const stats = {
     'Gastroenterologist': doctors.filter(d => d.speciality === 'Gastroenterologist').length,
 };
 
-console.log('\n📊 Database Summary:');
+console.log('\nDatabase Summary:');
 console.log('-------------------');
 Object.entries(stats).forEach(([specialty, count]) => {
     console.log(`  ${specialty}: ${count} doctors`);
 });
 console.log(`  Total: ${doctors.length} doctors`);
 
-await mongoose.connection.close();
-console.log('\n✅ Database seeded successfully!');
+await closeDatabase();
+console.log('\nPostgreSQL database seeded successfully!');
 process.exit(0);

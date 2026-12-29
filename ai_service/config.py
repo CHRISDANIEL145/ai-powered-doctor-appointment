@@ -1,46 +1,86 @@
 """
 Configuration settings for AI Health Assistant service.
 """
+from pydantic import ConfigDict
 from pydantic_settings import BaseSettings
 from functools import lru_cache
 import os
 
 
+"""
+Configuration settings for Local AI Health Assistant service.
+"""
+from pydantic import ConfigDict
+from pydantic_settings import BaseSettings
+from functools import lru_cache
+from typing import Optional
+import os
+
+
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
-    
-    # Ollama Settings
-    ollama_host: str = "http://localhost:11434"
-    ollama_model: str = "llama3.2"
-    
-    # ChromaDB Settings
-    chroma_persist_dir: str = "./data/chroma_db"
-    
-    # Neo4j Settings
+
+    # Inference Provider Selection (Local Only - No Ollama / vLLM / Paid APIs)
+    ai_provider: str = "llamacpp"
+    ai_fallback_provider: str = "transformers"
+    ai_models_dir: str = r"C:\AI_Models"
+
+    # llama.cpp (llama-server) Runtime Settings
+    llamacpp_bin_dir: str = r"C:\AI_Runtime\llama-cpp"
+    llamacpp_host: str = "127.0.0.1"
+    llamacpp_port: int = 18080
+    llamacpp_model_path: str = r"C:\AI_Models\qwen2.5-vl-7b-instruct\Qwen2.5-VL-7B-Instruct-Q4_K_M.gguf"
+    llamacpp_mmproj_path: str = r"C:\AI_Models\qwen2.5-vl-7b-instruct\mmproj-Qwen2.5-VL-7B-Instruct-Q8_0.gguf"
+    llamacpp_ctx_size: int = 4096
+    llamacpp_gpu_layers: int = 99
+    llamacpp_threads: int = 8
+    llamacpp_batch_size: int = 512
+    llamacpp_auto_start: bool = True
+
+    # Transformers Fallback Provider Settings
+    transformers_model_id: str = "Qwen/Qwen2.5-1.5B-Instruct"
+    transformers_device: str = "cuda"
+
+    # GPU & Queue Resource Governance (RTX 5070 12 GB VRAM)
+    ai_vram_hard_ceiling_mb: int = 10500
+    ai_vram_reserve_mb: int = 1500
+    ai_request_timeout_sec: int = 60
+    ai_max_queue_depth: int = 24
+    ai_single_model_residency: bool = True
+    ai_max_tokens: int = 1024
+    ai_temperature: float = 0.25
+
+    # CPU Embedding & Persistent FAISS RAG Settings
+    embedding_model_name: str = "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_fallback_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_device: str = "cpu"
+    vector_index_dir: str = "./data/vector_indexes"
+    chroma_persist_dir: str = "./data/chroma_db"  # legacy path compatibility
+    medical_kb_path: str = "./data/knowledge_base"
+
+    # Optional Neo4j Graph RAG (automatically degrades to in-memory clinical ontology if unavailable)
+    neo4j_enabled: bool = False
     neo4j_uri: str = "bolt://localhost:7687"
     neo4j_user: str = "neo4j"
     neo4j_password: str = "password"
-    
+
     # API Settings
     ai_service_port: int = 8000
-    ai_service_host: str = "0.0.0.0"
-    
-    # MongoDB Settings
-    mongodb_uri: str = "mongodb://localhost:27017"
-    mongodb_db: str = "prescripto"
-    
+    ai_service_host: str = "127.0.0.1"
+    internal_service_token: str = "prescripto_local_internal_ai_token"
+    allowed_origins: list[str] = ["http://localhost:4000", "http://127.0.0.1:4000"]
+    node_env: str = "development"
+    backend_api_url: str = "http://localhost:4000/api"
+
     # Web Search
     enable_web_search: bool = True
-    
-    # Tesseract OCR Path
+
+    # OCR & Document Intelligence
+    ocr_engine: str = "rapidocr"
     tesseract_path: str = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-    
-    # Medical Knowledge Base
-    medical_kb_path: str = "./data/medical_knowledge"
-    
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
+    max_document_bytes: int = 10 * 1024 * 1024  # 10 MB
+
+    model_config = ConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
 
 @lru_cache()

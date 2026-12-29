@@ -16,9 +16,9 @@ const DoctorProfile = () => {
 
             const updateData = {
                 address: profileData.address,
-                fees: profileData.fees,
+                fees: Number(profileData.fees),
                 about: profileData.about,
-                available: profileData.available
+                available: Boolean(profileData.available)
             }
 
             const { data } = await axios.post(backendUrl + '/api/doctor/update-profile', updateData, { headers: { dToken } })
@@ -26,16 +26,14 @@ const DoctorProfile = () => {
             if (data.success) {
                 toast.success(data.message)
                 setIsEdit(false)
-                getProfileData()
+                await getProfileData()
             } else {
                 toast.error(data.message)
             }
 
-            setIsEdit(false)
-
         } catch (error) {
-            toast.error(error.message)
-            console.log(error)
+            toast.error(error.response?.data?.message || error.message)
+            console.error(error)
         }
 
     }

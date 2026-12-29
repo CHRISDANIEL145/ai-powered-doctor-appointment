@@ -1,0 +1,526 @@
+{
+  "stages": [
+    {
+      "virtual_users": 100,
+      "duration": "15s",
+      "exit_code": 0,
+      "requests": 3177,
+      "failures": 0,
+      "error_rate_percent": 0.0,
+      "rps": 225.87,
+      "avg_ms": 14.1,
+      "median_ms": 4.0,
+      "p95_ms": 50.0,
+      "p99_ms": 140.0,
+      "peak_cpu_percent": 61.5,
+      "peak_ram_mb": 21943.6,
+      "peak_gpu_util_percent": 96,
+      "peak_vram_mb": 6363,
+      "peak_mongo_connections": 0,
+      "peak_ai_queue_depth": 0,
+      "peak_ai_in_flight": 1,
+      "endpoints": [
+        {
+          "name": "A_auth_login",
+          "requests": 226,
+          "failures": 0,
+          "median_ms": 17.0,
+          "avg_ms": 20.867122566374523,
+          "p95_ms": 24.0,
+          "p99_ms": 140.0,
+          "rps": 16.067870698344645
+        },
+        {
+          "name": "B_patient_dashboard",
+          "requests": 613,
+          "failures": 0,
+          "median_ms": 4.0,
+          "avg_ms": 7.207082218603028,
+          "p95_ms": 12.0,
+          "p99_ms": 98.0,
+          "rps": 43.582321849934814
+        },
+        {
+          "name": "C_D_doctor_list_availability",
+          "requests": 680,
+          "failures": 0,
+          "median_ms": 2.0,
+          "avg_ms": 3.384524264725662,
+          "p95_ms": 5.0,
+          "p99_ms": 62.0,
+          "rps": 48.34580564103698
+        },
+        {
+          "name": "E_appointment_book",
+          "requests": 366,
+          "failures": 0,
+          "median_ms": 6.0,
+          "avg_ms": 13.011464207649793,
+          "p95_ms": 87.0,
+          "p99_ms": 140.0,
+          "rps": 26.02141891855814
+        },
+        {
+          "name": "F_appointment_cancel",
+          "requests": 366,
+          "failures": 0,
+          "median_ms": 4.0,
+          "avg_ms": 6.007260655743301,
+          "p95_ms": 20.0,
+          "p99_ms": 34.0,
+          "rps": 26.02141891855814
+        },
+        {
+          "name": "G_appointment_history",
+          "requests": 461,
+          "failures": 0,
+          "median_ms": 4.0,
+          "avg_ms": 9.362153579174946,
+          "p95_ms": 80.0,
+          "p99_ms": 110.0,
+          "rps": 32.77561235370302
+        },
+        {
+          "name": "H_admin_analytics",
+          "requests": 236,
+          "failures": 0,
+          "median_ms": 5.0,
+          "avg_ms": 8.440519915257799,
+          "p95_ms": 13.0,
+          "p99_ms": 110.0,
+          "rps": 16.778838428359894
+        },
+        {
+          "name": "I_ai_chat_controlled",
+          "requests": 9,
+          "failures": 0,
+          "median_ms": 1200.0,
+          "avg_ms": 1301.6638999997667,
+          "p95_ms": 1800.0,
+          "p99_ms": 1800.0,
+          "rps": 0.6398709570137248
+        },
+        {
+          "name": "J_document_upload",
+          "requests": 106,
+          "failures": 0,
+          "median_ms": 6.0,
+          "avg_ms": 8.51323018869667,
+          "p95_ms": 16.0,
+          "p99_ms": 70.0,
+          "rps": 7.536257938161648
+        },
+        {
+          "name": "K_document_analyze_controlled",
+          "requests": 8,
+          "failures": 0,
+          "median_ms": 18.0,
+          "avg_ms": 21.50700000015604,
+          "p95_ms": 52.0,
+          "p99_ms": 52.0,
+          "rps": 0.5687741840121998
+        },
+        {
+          "name": "L_ai_queue_probe",
+          "requests": 106,
+          "failures": 0,
+          "median_ms": 54.0,
+          "avg_ms": 68.0121745283186,
+          "p95_ms": 160.0,
+          "p99_ms": 170.0,
+          "rps": 7.536257938161648
+        }
+      ],
+      "stderr_tail": ""
+    },
+    {
+      "virtual_users": 250,
+      "duration": "15s",
+      "exit_code": 0,
+      "requests": 7083,
+      "failures": 0,
+      "error_rate_percent": 0.0,
+      "rps": 505.15,
+      "avg_ms": 47.0,
+      "median_ms": 8.0,
+      "p95_ms": 130.0,
+      "p99_ms": 1100.0,
+      "peak_cpu_percent": 49.7,
+      "peak_ram_mb": 22228.0,
+      "peak_gpu_util_percent": 96,
+      "peak_vram_mb": 6363,
+      "peak_mongo_connections": 0,
+      "peak_ai_queue_depth": 3,
+      "peak_ai_in_flight": 1,
+      "endpoints": [
+        {
+          "name": "A_auth_login",
+          "requests": 485,
+          "failures": 0,
+          "median_ms": 20.0,
+          "avg_ms": 29.745653402046017,
+          "p95_ms": 99.0,
+          "p99_ms": 200.0,
+          "rps": 34.589301686104754
+        },
+        {
+          "name": "B_patient_dashboard",
+          "requests": 1333,
+          "failures": 0,
+          "median_ms": 8.0,
+          "avg_ms": 12.258640285075936,
+          "p95_ms": 26.0,
+          "p99_ms": 140.0,
+          "rps": 95.06709102593327
+        },
+        {
+          "name": "C_D_doctor_list_availability",
+          "requests": 1579,
+          "failures": 0,
+          "median_ms": 3.0,
+          "avg_ms": 6.524327612406455,
+          "p95_ms": 22.0,
+          "p99_ms": 75.0,
+          "rps": 112.61135538630805
+        },
+        {
+          "name": "E_appointment_book",
+          "requests": 776,
+          "failures": 0,
+          "median_ms": 11.0,
+          "avg_ms": 18.820091494879158,
+          "p95_ms": 84.0,
+          "p99_ms": 180.0,
+          "rps": 55.34288269776761
+        },
+        {
+          "name": "F_appointment_cancel",
+          "requests": 776,
+          "failures": 0,
+          "median_ms": 8.0,
+          "avg_ms": 12.336727577334873,
+          "p95_ms": 30.0,
+          "p99_ms": 69.0,
+          "rps": 55.34288269776761
+        },
+        {
+          "name": "G_appointment_history",
+          "requests": 1052,
+          "failures": 0,
+          "median_ms": 7.0,
+          "avg_ms": 12.900782414437117,
+          "p95_ms": 53.0,
+          "p99_ms": 140.0,
+          "rps": 75.02669149233444
+        },
+        {
+          "name": "H_admin_analytics",
+          "requests": 526,
+          "failures": 0,
+          "median_ms": 9.0,
+          "avg_ms": 14.290215779463933,
+          "p95_ms": 29.0,
+          "p99_ms": 130.0,
+          "rps": 37.51334574616722
+        },
+        {
+          "name": "I_ai_chat_controlled",
+          "requests": 5,
+          "failures": 0,
+          "median_ms": 3400.0,
+          "avg_ms": 3766.9471999999587,
+          "p95_ms": 5700.0,
+          "p99_ms": 5700.0,
+          "rps": 0.3565907390320078
+        },
+        {
+          "name": "J_document_upload",
+          "requests": 273,
+          "failures": 0,
+          "median_ms": 12.0,
+          "avg_ms": 17.14002124538641,
+          "p95_ms": 38.0,
+          "p99_ms": 120.0,
+          "rps": 19.469854351147625
+        },
+        {
+          "name": "K_document_analyze_controlled",
+          "requests": 5,
+          "failures": 0,
+          "median_ms": 470.0,
+          "avg_ms": 462.0031399999789,
+          "p95_ms": 520.0,
+          "p99_ms": 520.0,
+          "rps": 0.3565907390320078
+        },
+        {
+          "name": "L_ai_queue_probe",
+          "requests": 273,
+          "failures": 0,
+          "median_ms": 740.0,
+          "avg_ms": 808.6167615384734,
+          "p95_ms": 1600.0,
+          "p99_ms": 2600.0,
+          "rps": 19.469854351147625
+        }
+      ],
+      "stderr_tail": ""
+    },
+    {
+      "virtual_users": 500,
+      "duration": "15s",
+      "exit_code": 0,
+      "requests": 8415,
+      "failures": 0,
+      "error_rate_percent": 0.0,
+      "rps": 600.37,
+      "avg_ms": 319.8,
+      "median_ms": 270.0,
+      "p95_ms": 580.0,
+      "p99_ms": 2100.0,
+      "peak_cpu_percent": 52.6,
+      "peak_ram_mb": 22269.5,
+      "peak_gpu_util_percent": 96,
+      "peak_vram_mb": 6363,
+      "peak_mongo_connections": 0,
+      "peak_ai_queue_depth": 1,
+      "peak_ai_in_flight": 1,
+      "endpoints": [
+        {
+          "name": "A_auth_login",
+          "requests": 623,
+          "failures": 0,
+          "median_ms": 360.0,
+          "avg_ms": 340.6972759229538,
+          "p95_ms": 450.0,
+          "p99_ms": 480.0,
+          "rps": 44.44784667430844
+        },
+        {
+          "name": "B_patient_dashboard",
+          "requests": 1608,
+          "failures": 0,
+          "median_ms": 260.0,
+          "avg_ms": 250.16276467661186,
+          "p95_ms": 330.0,
+          "p99_ms": 360.0,
+          "rps": 114.7225320261444
+        },
+        {
+          "name": "C_D_doctor_list_availability",
+          "requests": 1947,
+          "failures": 0,
+          "median_ms": 100.0,
+          "avg_ms": 98.22134247559819,
+          "p95_ms": 130.0,
+          "p99_ms": 170.0,
+          "rps": 138.90843896449203
+        },
+        {
+          "name": "E_appointment_book",
+          "requests": 883,
+          "failures": 0,
+          "median_ms": 500.0,
+          "avg_ms": 471.54245515292257,
+          "p95_ms": 610.0,
+          "p99_ms": 660.0,
+          "rps": 62.99750981286413
+        },
+        {
+          "name": "F_appointment_cancel",
+          "requests": 857,
+          "failures": 0,
+          "median_ms": 490.0,
+          "avg_ms": 458.7938857642836,
+          "p95_ms": 590.0,
+          "p99_ms": 640.0,
+          "rps": 61.14254349900856
+        },
+        {
+          "name": "G_appointment_history",
+          "requests": 1265,
+          "failures": 0,
+          "median_ms": 260.0,
+          "avg_ms": 247.1784636363709,
+          "p95_ms": 320.0,
+          "p99_ms": 350.0,
+          "rps": 90.25124565489595
+        },
+        {
+          "name": "H_admin_analytics",
+          "requests": 680,
+          "failures": 0,
+          "median_ms": 270.0,
+          "avg_ms": 254.06467191174292,
+          "p95_ms": 340.0,
+          "p99_ms": 370.0,
+          "rps": 48.51450359314565
+        },
+        {
+          "name": "I_ai_chat_controlled",
+          "requests": 4,
+          "failures": 0,
+          "median_ms": 4600.0,
+          "avg_ms": 4549.698050000416,
+          "p95_ms": 8000.0,
+          "p99_ms": 8000.0,
+          "rps": 0.28537943290085677
+        },
+        {
+          "name": "J_document_upload",
+          "requests": 267,
+          "failures": 0,
+          "median_ms": 470.0,
+          "avg_ms": 424.912472284669,
+          "p95_ms": 560.0,
+          "p99_ms": 600.0,
+          "rps": 19.049077146132188
+        },
+        {
+          "name": "K_document_analyze_controlled",
+          "requests": 3,
+          "failures": 0,
+          "median_ms": 1600.0,
+          "avg_ms": 1514.5171333330534,
+          "p95_ms": 1600.0,
+          "p99_ms": 1600.0,
+          "rps": 0.21403457467564257
+        },
+        {
+          "name": "L_ai_queue_probe",
+          "requests": 278,
+          "failures": 0,
+          "median_ms": 1500.0,
+          "avg_ms": 1633.7886985611701,
+          "p95_ms": 3700.0,
+          "p99_ms": 5900.0,
+          "rps": 19.833870586609542
+        }
+      ],
+      "stderr_tail": ""
+    },
+    {
+      "virtual_users": 1000,
+      "duration": "20s",
+      "exit_code": 1,
+      "requests": 10522,
+      "failures": 1,
+      "error_rate_percent": 0.01,
+      "rps": 551.91,
+      "avg_ms": 1171.9,
+      "median_ms": 1100.0,
+      "p95_ms": 2400.0,
+      "p99_ms": 3000.0,
+      "peak_cpu_percent": 63.8,
+      "peak_ram_mb": 22492.1,
+      "peak_gpu_util_percent": 96,
+      "peak_vram_mb": 6363,
+      "peak_mongo_connections": 0,
+      "peak_ai_queue_depth": 4,
+      "peak_ai_in_flight": 1,
+      "endpoints": [
+        {
+          "name": "A_auth_login",
+          "requests": 774,
+          "failures": 0,
+          "median_ms": 1500.0,
+          "avg_ms": 1387.5330050387463,
+          "p95_ms": 1700.0,
+          "p99_ms": 1800.0,
+          "rps": 40.598775720526405
+        },
+        {
+          "name": "B_patient_dashboard",
+          "requests": 2046,
+          "failures": 0,
+          "median_ms": 1100.0,
+          "avg_ms": 1036.494188123173,
+          "p95_ms": 1300.0,
+          "p99_ms": 1400.0,
+          "rps": 107.31924434650777
+        },
+        {
+          "name": "C_D_doctor_list_availability",
+          "requests": 2563,
+          "failures": 0,
+          "median_ms": 390.0,
+          "avg_ms": 360.9233145532708,
+          "p95_ms": 470.0,
+          "p99_ms": 530.0,
+          "rps": 134.43754802546405
+        },
+        {
+          "name": "E_appointment_book",
+          "requests": 1102,
+          "failures": 0,
+          "median_ms": 2300.0,
+          "avg_ms": 2038.5082046279626,
+          "p95_ms": 2400.0,
+          "p99_ms": 2600.0,
+          "rps": 57.80342486307506
+        },
+        {
+          "name": "F_appointment_cancel",
+          "requests": 948,
+          "failures": 0,
+          "median_ms": 2300.0,
+          "avg_ms": 2078.134565189864,
+          "p95_ms": 2400.0,
+          "p99_ms": 2400.0,
+          "rps": 49.72563227785405
+        },
+        {
+          "name": "G_appointment_history",
+          "requests": 1635,
+          "failures": 0,
+          "median_ms": 1100.0,
+          "avg_ms": 1019.9188872171278,
+          "p95_ms": 1300.0,
+          "p99_ms": 1300.0,
+          "rps": 85.76097971971663
+        },
+        {
+          "name": "H_admin_analytics",
+          "requests": 740,
+          "failures": 0,
+          "median_ms": 1100.0,
+          "avg_ms": 1025.7335145946001,
+          "p95_ms": 1300.0,
+          "p99_ms": 1300.0,
+          "rps": 38.81536696794514
+        },
+        {
+          "name": "I_ai_chat_controlled",
+          "requests": 2,
+          "failures": 0,
+          "median_ms": 16776.751600000352,
+          "avg_ms": 15435.9421500003,
+          "p95_ms": 17000.0,
+          "p99_ms": 17000.0,
+          "rps": 0.10490639721066254
+        },
+        {
+          "name": "J_document_upload",
+          "requests": 337,
+          "failures": 1,
+          "median_ms": 1900.0,
+          "avg_ms": 1785.0984391691582,
+          "p95_ms": 2100.0,
+          "p99_ms": 2100.0,
+          "rps": 17.676727929996638
+        },
+        {
+          "name": "L_ai_queue_probe",
+          "requests": 375,
+          "failures": 0,
+          "median_ms": 2500.0,
+          "avg_ms": 2494.7518669333554,
+          "p95_ms": 4700.0,
+          "p99_ms": 6300.0,
+          "rps": 19.669949476999225
+        }
+      ],
+      "stderr_tail": "-----------------\n2                  POST J_document_upload: upload 0                                                                    \n------------------|---------------------------------------------------------------------------------------------------------------------------------------------\n\n"
+    }
+  ]
+}

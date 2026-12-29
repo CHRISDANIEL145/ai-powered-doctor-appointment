@@ -29,9 +29,9 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    message: str
-    conversation_id: Optional[str] = None
-    user_id: Optional[str] = None
+    message: str = Field(..., min_length=1, max_length=2000)
+    conversation_id: Optional[str] = Field(default=None, max_length=128)
+    user_id: Optional[str] = Field(default=None, max_length=128)
     context: Optional[Dict[str, Any]] = None
 
 
@@ -39,10 +39,14 @@ class ChatResponse(BaseModel):
     response: str
     conversation_id: str
     sources: Optional[List[str]] = None
+    citations: Optional[List[Dict[str, Any]]] = None
     follow_up_questions: Optional[List[str]] = None
     recommended_specialty: Optional[str] = None
     predicted_diseases: Optional[List[str]] = None
     urgency: Optional[str] = None
+    safety_flags: Optional[List[str]] = None
+    clinician_review_recommended: bool = True
+    disclaimer: str = "This is not a medical diagnosis. Please consult a licensed healthcare professional."
 
 
 # Symptom Analysis Models
@@ -73,6 +77,8 @@ class SymptomAnalysisResponse(BaseModel):
     urgency_level: UrgencyLevel
     recommended_specialty: str
     follow_up_questions: List[str]
+    sources: Optional[List[str]] = None
+    safety_flags: Optional[List[str]] = None
     disclaimer: str = "This is not a medical diagnosis. Please consult a healthcare professional."
 
 
@@ -98,6 +104,11 @@ class ReportScanResponse(BaseModel):
     recommended_specialty: str
     urgency_level: UrgencyLevel
     follow_up_recommendations: List[str]
+    document_type: Optional[str] = None
+    ocr_engine: Optional[str] = None
+    ocr_confidence: Optional[float] = None
+    safety_flags: Optional[List[str]] = None
+    disclaimer: str = "This automated report summary is for informational preparation only and is not a medical diagnosis."
 
 
 # Doctor Recommendation Models
@@ -106,6 +117,8 @@ class DoctorRecommendationRequest(BaseModel):
     symptoms: Optional[List[str]] = None
     urgency: Optional[UrgencyLevel] = None
     location: Optional[str] = None
+    min_experience: Optional[int] = Field(default=None, ge=0, le=80)
+    max_fees: Optional[float] = Field(default=None, ge=0)
 
 
 class DoctorInfo(BaseModel):
@@ -113,6 +126,10 @@ class DoctorInfo(BaseModel):
     name: str
     specialty: str
     experience: str
+    degree: Optional[str] = None
+    fees: Optional[float] = None
+    image: Optional[str] = None
+    verified: bool = False
     rating: Optional[float] = None
     availability: Optional[str] = None
     match_score: float = Field(ge=0, le=1)
@@ -125,8 +142,8 @@ class DoctorRecommendationResponse(BaseModel):
 
 # Web Search Models
 class WebSearchRequest(BaseModel):
-    query: str
-    max_results: int = 5
+    query: str = Field(..., min_length=1, max_length=300)
+    max_results: int = Field(default=5, ge=1, le=10)
 
 
 class WebSearchResult(BaseModel):

@@ -1,183 +1,237 @@
 """
-Doctor matcher service for recommending specialists based on symptoms/conditions.
+Doctor matcher service aligned with the 6 supported Prescripto PostgreSQL specialties:
+General physician, Gynecologist, Dermatologist, Pediatricians, Neurologist, Gastroenterologist.
 """
-from typing import List, Optional
-import httpx
-from models.schemas import (
-    DoctorRecommendationRequest, DoctorRecommendationResponse, DoctorInfo, UrgencyLevel
-)
-from config import get_settings, MEDICAL_SPECIALTIES
 
-settings = get_settings()
+from __future__ import annotations
+
+import logging
+from typing import Dict, List, Optional
+
+import httpx
+
+from config import get_settings
+from models.schemas import (
+    DoctorInfo,
+    DoctorRecommendationRequest,
+    DoctorRecommendationResponse,
+)
+
+logger = logging.getLogger(__name__)
+
+CANONICAL_DB_SPECIALTIES = (
+    "General physician",
+    "Gynecologist",
+    "Dermatologist",
+    "Pediatricians",
+    "Neurologist",
+    "Gastroenterologist",
+)
+
+# Normalize external/clinical terms strictly to canonical PostgreSQL Doctor `speciality` strings
+_SPECIALTY_ALIAS_MAP: Dict[str, str] = {
+    "general physician": "General physician",
+    "general practitioner": "General physician",
+    "primary care": "General physician",
+    "gp": "General physician",
+    "internal medicine": "General physician",
+    "family medicine": "General physician",
+    "dermatologist": "Dermatologist",
+    "dermatology": "Dermatologist",
+    "skin specialist": "Dermatologist",
+    "gynecologist": "Gynecologist",
+    "gynaecologist": "Gynecologist",
+    "gynecology": "Gynecologist",
+    "obstetrician": "Gynecologist",
+    "obgyn": "Gynecologist",
+    "pediatrician": "Pediatricians",
+    "pediatricians": "Pediatricians",
+    "pediatrics": "Pediatricians",
+    "child specialist": "Pediatricians",
+    "neurologist": "Neurologist",
+    "neurology": "Neurologist",
+    "gastroenterologist": "Gastroenterologist",
+    "gastroenterology": "Gastroenterologist",
+    "stomach specialist": "Gastroenterologist",
+    # Subspecialties not directly in DB map safely to General physician for primary triage & referral
+    "cardiologist": "General physician",
+    "cardiology": "General physician",
+    "orthopedic": "General physician",
+    "orthopedics": "General physician",
+    "dentist": "General physician",
+    "dental": "General physician",
+    "psychiatrist": "General physician",
+    "ent specialist": "General physician",
+    "ophthalmologist": "General physician",
+    "endocrinologist": "General physician",
+}
+
+_SYMPTOM_TO_SPECIALTY_KEYWORDS: Dict[str, tuple[str, ...]] = {
+    "Neurologist": (
+        "migraine", "headache", "aura", "seizure", "numbness", "tingling",
+        "dizziness", "vertigo", "memory", "tremor", "stroke", "weakness",
+    ),
+    "Dermatologist": (
+        "skin", "rash", "acne", "itching", "allergy", "eczema", "hives",
+        "psoriasis", "hair loss", "mole", "dermatitis",
+    ),
+    "Gastroenterologist": (
+        "stomach", "abdominal", "digestion", "acidity", "heartburn", "reflux",
+        "liver", "intestine", "nausea", "vomiting", "diarrhea", "bloating", "jaundice",
+    ),
+    "Gynecologist": (
+        "menstrual", "period", "pregnancy", "pelvic", "ovarian", "uterus",
+        "pcos", "pcod", "vaginal", "breast",
+    ),
+    "Pediatricians": (
+        "child", "infant", "baby", "toddler", "pediatric", "vaccination", "growth",
+    ),
+    "General physician": (
+        "fever", "cold", "cough", "sore throat", "fatigue", "hypertension",
+        "blood pressure", "diabetes", "glucose", "cholesterol", "chest", "tooth",
+        "gum", "joint", "back pain", "thyroid",
+    ),
+}
+
+
+def normalize_specialty(specialty: str) -> str:
+    """Normalize any specialty string to one of the 6 canonical PostgreSQL specialties."""
+    if not specialty:
+        return "General physician"
+    cleaned = " ".join(specialty.strip().lower().split())
+    if cleaned in _SPECIALTY_ALIAS_MAP:
+        return _SPECIALTY_ALIAS_MAP[cleaned]
+    for canonical in CANONICAL_DB_SPECIALTIES:
+        if canonical.lower() == cleaned:
+            return canonical
+    return "General physician"
 
 
 class DoctorMatcher:
-    """Service for matching patients with appropriate doctors."""
-    
-    def __init__(self):
-        self.backend_url = "http://localhost:4000/api"
-        self.client = httpx.AsyncClient(timeout=30.0)
-    
+    """Service for matching patients with appropriate available doctors stored in PostgreSQL via Node API."""
+
+    def __init__(self) -> None:
+        settings = get_settings()
+        self.backend_url = settings.backend_api_url.rstrip("/")
+        self.client = httpx.AsyncClient(timeout=15.0)
+
+    def _normalize_specialty(self, specialty: str) -> str:
+        return normalize_specialty(specialty)
+
     async def get_recommendations(
         self,
-        request: DoctorRecommendationRequest
+        request: DoctorRecommendationRequest,
     ) -> DoctorRecommendationResponse:
-        """
-        Get doctor recommendations based on specialty and symptoms.
-        
-        Args:
-            request: DoctorRecommendationRequest with specialty and optional symptoms
-        
-        Returns:
-            DoctorRecommendationResponse with matched doctors
-        """
-        # Normalize specialty name
-        specialty = self._normalize_specialty(request.specialty)
-        
-        # Try to get doctors from the main backend
-        doctors = await self._fetch_doctors_by_specialty(specialty)
-        
-        if not doctors:
-            # Fallback: return general physicians
-            doctors = await self._fetch_doctors_by_specialty("General Physician")
-        
-        # Calculate match scores
-        scored_doctors = self._calculate_match_scores(
-            doctors,
-            request.specialty,
-            request.symptoms or []
-        )
-        
-        # Sort by match score
-        scored_doctors.sort(key=lambda x: x.match_score, reverse=True)
-        
-        return DoctorRecommendationResponse(
-            doctors=scored_doctors[:10],  # Top 10
-            total_count=len(scored_doctors)
-        )
-    
-    def _normalize_specialty(self, specialty: str) -> str:
-        """Normalize specialty name to match database."""
-        specialty_lower = specialty.lower()
-        
-        # Map common variations
-        specialty_map = {
-            "general physician": "General physician",
-            "gp": "General physician",
-            "dermatologist": "Dermatologist",
-            "skin specialist": "Dermatologist",
-            "gynecologist": "Gynecologist",
-            "gynaecologist": "Gynecologist",
-            "pediatrician": "Pediatrician",
-            "child specialist": "Pediatrician",
-            "cardiologist": "Cardiologist",
-            "heart specialist": "Cardiologist",
-            "neurologist": "Neurologist",
-            "orthopedic": "Orthopedic",
-            "bone specialist": "Orthopedic",
-            "gastroenterologist": "Gastroenterologist",
-            "stomach specialist": "Gastroenterologist"
-        }
-        
-        return specialty_map.get(specialty_lower, specialty)
-    
-    async def _fetch_doctors_by_specialty(self, specialty: str) -> List[dict]:
-        """Fetch doctors from the main backend API."""
+        normalized = normalize_specialty(request.specialty)
+        doctors = await self.fetch_doctors_by_specialty(normalized, require_verified=True)
+        if not doctors and normalized != "General physician":
+            doctors = await self.fetch_doctors_by_specialty("General physician", require_verified=True)
+
+        if request.min_experience is not None:
+            filtered_exp = []
+            for d in doctors:
+                try:
+                    yrs = int(str(d.get("experience", "0")).split()[0])
+                except (ValueError, IndexError):
+                    yrs = 0
+                if yrs >= request.min_experience:
+                    filtered_exp.append(d)
+            doctors = filtered_exp
+
+        if request.max_fees is not None:
+            doctors = [d for d in doctors if float(d.get("fees", 0) or 0) <= request.max_fees]
+
+        scored = self._calculate_match_scores(doctors, normalized, request.symptoms or [])
+        scored.sort(key=lambda x: x.match_score, reverse=True)
+        return DoctorRecommendationResponse(doctors=scored[:10], total_count=len(scored))
+
+    async def fetch_doctors_by_specialty(self, specialty: str, require_verified: bool = True) -> List[dict]:
+        """Public async helper fetching actual verified & available doctors from Node backend."""
+        canonical = normalize_specialty(specialty)
         try:
-            # Call the backend API to get doctors
-            response = await self.client.get(
-                f"{self.backend_url}/doctor/list"
-            )
-            
+            response = await self.client.get(f"{self.backend_url}/doctor/list")
             if response.status_code == 200:
                 data = response.json()
                 doctors = data.get("doctors", [])
-                
-                # Filter by specialty
-                filtered = [
-                    d for d in doctors
-                    if d.get("speciality", "").lower() == specialty.lower()
-                    and d.get("available", True)
-                ]
-                
+                filtered = []
+                for d in doctors:
+                    if d.get("speciality", "").lower() != canonical.lower():
+                        continue
+                    if not d.get("available", False):
+                        continue
+                    if d.get("status", "active") == "suspended":
+                        continue
+                    if require_verified and d.get("verificationStatus") != "verified":
+                        continue
+                    filtered.append(d)
                 return filtered
-            
-        except Exception as e:
-            print(f"Error fetching doctors: {e}")
-        
+        except Exception as exc:
+            logger.warning("Could not fetch doctor list from backend (%s): %s", self.backend_url, exc)
         return []
-    
+
+    async def _fetch_doctors_by_specialty(self, specialty: str) -> List[dict]:
+        return await self.fetch_doctors_by_specialty(specialty)
+
     def _calculate_match_scores(
         self,
         doctors: List[dict],
         target_specialty: str,
-        symptoms: List[str]
+        symptoms: List[str],
     ) -> List[DoctorInfo]:
-        """Calculate match scores for each doctor."""
-        scored_doctors = []
-        
+        scored: List[DoctorInfo] = []
         for doctor in doctors:
-            # Base score
             score = 0.5
-            
-            # Specialty match bonus
-            if doctor.get("speciality", "").lower() == target_specialty.lower():
+            doc_spec = doctor.get("speciality", "")
+            if doc_spec.lower() == target_specialty.lower():
                 score += 0.3
-            
-            # Experience bonus
-            experience = doctor.get("experience", "")
+
+            experience = str(doctor.get("experience", ""))
             try:
                 years = int(experience.split()[0])
-                score += min(years * 0.02, 0.2)  # Max 0.2 bonus for experience
+                score += min(years * 0.02, 0.2)
             except (ValueError, IndexError):
                 pass
-            
-            # Availability bonus
+
             if doctor.get("available", False):
                 score += 0.1
-            
-            scored_doctors.append(DoctorInfo(
-                id=str(doctor.get("_id", "")),
-                name=doctor.get("name", "Unknown Doctor"),
-                specialty=doctor.get("speciality", target_specialty),
-                experience=doctor.get("experience", "N/A"),
-                rating=None,  # Would come from reviews
-                availability="Available" if doctor.get("available") else "Unavailable",
-                match_score=min(score, 1.0)
-            ))
-        
-        return scored_doctors
-    
-    async def get_specialty_for_symptoms(
-        self,
-        symptoms: List[str]
-    ) -> str:
-        """Determine the best specialty based on symptoms."""
-        specialty_scores = {}
-        
+
+            scored.append(
+                DoctorInfo(
+                    id=str(doctor.get("_id", "")),
+                    name=doctor.get("name", "Doctor"),
+                    specialty=doc_spec or target_specialty,
+                    experience=experience or "N/A",
+                    degree=doctor.get("degree"),
+                    fees=float(doctor["fees"]) if doctor.get("fees") is not None else None,
+                    image=doctor.get("image"),
+                    verified=doctor.get("verificationStatus") == "verified",
+                    rating=None,
+                    availability="Available" if doctor.get("available") else "Unavailable",
+                    match_score=round(min(score, 1.0), 3),
+                )
+            )
+        return scored
+
+    async def get_specialty_for_symptoms(self, symptoms: List[str]) -> str:
+        scores: Dict[str, int] = {}
         for symptom in symptoms:
-            symptom_lower = symptom.lower()
-            for specialty_key, specialty_info in MEDICAL_SPECIALTIES.items():
-                for keyword in specialty_info["keywords"]:
-                    if keyword in symptom_lower or symptom_lower in keyword:
-                        name = specialty_info["name"]
-                        specialty_scores[name] = specialty_scores.get(name, 0) + 1
-        
-        if specialty_scores:
-            return max(specialty_scores, key=specialty_scores.get)
-        return "General Physician"
-    
-    async def close(self):
-        """Close the HTTP client."""
+            s_low = (symptom or "").lower()
+            for spec, keywords in _SYMPTOM_TO_SPECIALTY_KEYWORDS.items():
+                for kw in keywords:
+                    if kw in s_low or s_low in kw:
+                        scores[spec] = scores.get(spec, 0) + 1
+        if scores:
+            return max(scores, key=lambda k: scores[k])
+        return "General physician"
+
+    async def close(self) -> None:
         await self.client.aclose()
 
 
-# Singleton instance
 _doctor_matcher: Optional[DoctorMatcher] = None
 
 
 def get_doctor_matcher() -> DoctorMatcher:
-    """Get or create the DoctorMatcher singleton."""
     global _doctor_matcher
     if _doctor_matcher is None:
         _doctor_matcher = DoctorMatcher()

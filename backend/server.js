@@ -1,35 +1,32 @@
-import express from 'express';
-import cors from 'cors';
 import 'dotenv/config';
-import connectDB from './config/mongodb.js';
+import { initDatabase, closeDatabase } from './database/connection.js';
 import connectCloudinary from './config/cloudinary.js';
-import adminRouter from './routes/adminRoute.js';
-import doctorRouter from './routes/doctorRoute.js';
-import userRouter from './routes/userRoute.js';
-import aiRouter from './routes/aiRoute.js';
+import createApp from './app.js';
 
-// app config
-const app = express();
+const app = createApp();
 const port = process.env.PORT || 4000;
-connectDB();
+
+await initDatabase({ runPendingMigrations: false });
 connectCloudinary();
 
-// middlewares
-app.use(express.json());
-app.use(cors());
+const server = app.listen(port, () => console.log("server started (PostgreSQL 19)", port));
+server.keepAliveTimeout = 65000;
+server.headersTimeout = 66000;
 
-// api endpoints
-app.use('/api/admin', adminRouter);
-app.use('/api/doctor', doctorRouter);
-app.use('/api/user', userRouter);
-app.use('/api/ai', aiRouter);
+const shutdown = (signal) => {
+    console.log(`Received ${signal}, shutting down gracefully...`);
+    server.close(async () => {
+        try {
+            await closeDatabase();
+            console.log('PostgreSQL pool closed.');
+        } catch (err) {
+            console.error('Error closing PostgreSQL:', err.message);
+        } finally {
+            process.exit(0);
+        }
+    });
+    setTimeout(() => process.exit(1), 10000).unref();
+};
 
-app.get("/", (req, res) => {
-    res.send('API WORKING great');
-});
-
-app.use((req, res) => {
-    res.status(404).send({ error: 'Not Found' });
-});
-
-app.listen(port, () => console.log("server started", port));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

@@ -1,0 +1,17 @@
+{
+  "name": "prescripto-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Single-command workspace scripts for Backend, FastAPI AI Service, Patient Frontend, and Admin Portal",
+  "scripts": {
+    "dev": "powershell -NoProfile -ExecutionPolicy Bypass -File ./start_all.ps1",
+    "dev:bg": "powershell -NoProfile -ExecutionPolicy Bypass -File ./start_all.ps1 -Background",
+    "start": "powershell -NoProfile -ExecutionPolicy Bypass -File ./start_all.ps1",
+    "stop": "powershell -NoProfile -ExecutionPolicy Bypass -File ./start_all.ps1 -StopOnly",
+    "test:backend": "npm --prefix backend test",
+    "test:frontend": "npm --prefix frontend test",
+    "test:admin": "npm --prefix admin test",
+    "test:ai": "powershell -NoProfile -Command \"Set-Location ai_service; $env:HF_HUB_OFFLINE='1'; conda run -n ai pytest tests/ -v\"",
+    "test": "npm run test:backend && npm run test:frontend && npm run test:admin && npm run test:ai"
+  }
+}
